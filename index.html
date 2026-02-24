@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Binary Master</title>
+<style>
+  * {
+    box-sizing: border-box;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+  body {
+    margin: 0;
+    padding: 0;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .container {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    border-radius: 20px;
+    padding: 40px;
+    box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+    width: 90%;
+    max-width: 500px;
+    text-align: center;
+  }
+  h1 {
+    font-size: 2.5rem;
+    margin-top: 0;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+  }
+  .input-group {
+    margin: 20px 0;
+  }
+  input {
+    width: 100%;
+    padding: 15px;
+    border-radius: 10px;
+    border: none;
+    font-size: 1.2rem;
+    outline: none;
+    text-align: center;
+  }
+  button {
+    background: #ff758c;
+    color: white;
+    border: none;
+    padding: 15px 30px;
+    font-size: 1.2rem;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: transform 0.2s, background 0.2s;
+    font-weight: bold;
+    width: 100%;
+    margin-top: 10px;
+  }
+  button:hover {
+    background: #ff7eb3;
+    transform: translateY(-2px);
+  }
+  #gameScreen {
+    display: none;
+    flex-direction: column;
+  }
+  .score-board {
+    background: rgba(0,0,0,0.2);
+    padding: 10px;
+    border-radius: 10px;
+    font-size: 1.5rem;
+    margin-bottom: 20px;
+  }
+  .question-box {
+    font-size: 2rem;
+    margin: 20px 0;
+    font-weight: bold;
+    letter-spacing: 2px;
+  }
+  #feedback {
+    font-size: 1.2rem;
+    margin-top: 15px;
+    min-height: 30px;
+    font-weight: bold;
+  }
+  .loader {
+    display: none;
+    margin-top: 15px;
+  }
+  .hint-table {
+    margin-top: 30px;
+    border-collapse: collapse;
+    width: 100%;
+    background: rgba(0,0,0,0.1);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .hint-table th, .hint-table td {
+    padding: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+  }
+  .message-box {
+    display: none;
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ff7eb3;
+    color: white;
+    padding: 15px 25px;
+    border-radius: 10px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    z-index: 1000;
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+
+<div id="messageBox" class="message-box"></div>
+
+<div class="container" id="loginScreen">
+  <h1>Binary Master</h1>
+  <p>Enter your Student ID to start or resume your game!</p>
+  <div class="input-group">
+    <input type="text" id="studentId" placeholder="Student ID" autocomplete="off">
+  </div>
+  <button onclick="login()">Start Playing</button>
+  <div class="loader" id="loginLoader">Connecting to database...</div>
+</div>
+
+<div class="container" id="gameScreen">
+  <div class="score-board">
+    Score: <span id="scoreDisplay">0</span>
+  </div>
+  <div class="question-box" id="question"></div>
+  <div class="input-group">
+    <input type="text" id="answerInput" placeholder="Your Answer" autocomplete="off" onkeydown="if(event.key === 'Enter') checkAnswer()">
+  </div>
+  <button onclick="checkAnswer()">Submit</button>
+  <div id="feedback"></div>
+
+  <table class="hint-table">
+    <tr><th>Base 10</th><th>Base 2</th></tr>
+    <tr><td>1</td><td>1</td></tr>
+    <tr><td>2</td><td>10</td></tr>
+    <tr><td>4</td><td>100</td></tr>
+    <tr><td>8</td><td>1000</td></tr>
+    <tr><td>16</td><td>10000</td></tr>
+  </table>
+</div>
+
+<script>
+  const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwW3p_5nqcK4ZTELYlBMDW1uEpKfdH5WjzHjyAp8DY1Irw8G32uoQPZAOg24iW-kY0S3g/exec';
+  
+  let currentScore = 0;
+  let currentStudentId = '';
+  let expectedAnswer = '';
+
+  function showMessage(msg) {
+    const msgBox = document.getElementById('messageBox');
+    msgBox.innerText = msg;
+    msgBox.style.display = 'block';
+    setTimeout(() => {
+      msgBox.style.display = 'none';
+    }, 4000);
+  }
+
+  function login() {
+    const idInput = document.getElementById('studentId').value.trim();
+    if (!idInput) return;
+    
+    currentStudentId = idInput;
+    document.getElementById('loginLoader').style.display = 'block';
+
+    const url = `${SCRIPT_URL}?action=login&studentId=${encodeURIComponent(currentStudentId)}&t=${Date.now()}`;
+    
+    fetch(url)
+      .then(response => response.json())
+      .then(data => {
+        currentScore = data.score || 0;
+        startGame();
+      })
+      .catch(() => {
+        showMessage("Demo Mode: SCRIPT_URL is not set. Progress won't be saved, but you can still play!");
+        currentScore = 0;
+        startGame();
+      });
+  }
+
+  function startGame() {
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('gameScreen').style.display = 'flex';
+    updateScoreUI();
+    generateQuestion();
+  }
+
+  function saveProgress() {
+    if (SCRIPT_URL === 'YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL') return;
+    const url = `${SCRIPT_URL}?action=save&studentId=${encodeURIComponent(currentStudentId)}&score=${currentScore}&t=${Date.now()}`;
+    fetch(url).catch(e => console.error(e));
+  }
+
+  function generateQuestion() {
+    document.getElementById('answerInput').value = '';
+    document.getElementById('feedback').innerText = '';
+    document.getElementById('answerInput').focus();
+
+    const isBinaryToDecimal = Math.random() > 0.5;
+    const number = Math.floor(Math.random() * 31) + 1;
+
+    if (isBinaryToDecimal) {
+      const binaryStr = number.toString(2);
+      document.getElementById('question').innerHTML = `Binary <b>${binaryStr}</b> to Base 10?`;
+      expectedAnswer = number.toString(10);
+      document.getElementById('answerInput').type = 'number';
+    } else {
+      const decimalStr = number.toString(10);
+      document.getElementById('question').innerHTML = `Base 10 <b>${decimalStr}</b> to Binary?`;
+      expectedAnswer = number.toString(2);
+      document.getElementById('answerInput').type = 'text';
+    }
+  }
+
+  function checkAnswer() {
+    const userAnswer = document.getElementById('answerInput').value.trim();
+    if (!userAnswer) return;
+
+    const feedbackEl = document.getElementById('feedback');
+    
+    if (userAnswer === expectedAnswer) {
+      currentScore += 10;
+      feedbackEl.innerText = "Awesome! +10 Points";
+      feedbackEl.style.color = "#a8ff78";
+    } else {
+      currentScore = Math.max(0, currentScore - 5);
+      feedbackEl.innerText = `Oops! The correct answer was ${expectedAnswer}`;
+      feedbackEl.style.color = "#ff758c";
+    }
+    
+    updateScoreUI();
+    saveProgress();
+    
+    setTimeout(generateQuestion, 1800);
+  }
+
+  function updateScoreUI() {
+    document.getElementById('scoreDisplay').innerText = currentScore;
+  }
+</script>
+
+</body>
+</html>
